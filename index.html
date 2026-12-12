@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>أولمبياد الحواجز</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0d1b2a; color: #fff; font-family: "Segoe UI", Tahoma, Arial, sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 30%, #1b3a5c, #0b1622 70%); overflow-y: auto; padding: 20px; }
+  .hidden { display: none !important; }
+  .panel { width: min(880px, 100%); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 24px; margin: auto; }
+  h1 { text-align: center; font-size: clamp(28px, 5vw, 46px); margin-bottom: 4px; }
+  .rings { text-align: center; font-size: 22px; letter-spacing: 4px; margin-bottom: 14px; }
+  .rings span { display: inline-block; width: 26px; height: 26px; border: 4px solid; border-radius: 50%; margin: 0 -3px; }
+  h2 { font-size: 18px; margin: 18px 0 10px; color: #ffd166; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .opt { flex: 1; min-width: 110px; padding: 14px 10px; border-radius: 12px; border: 2px solid rgba(255,255,255,.15); background: rgba(255,255,255,.05); color: #fff; font-size: 17px; font-weight: 700; cursor: pointer; text-align: center; transition: .15s; font-family: inherit; }
+  .opt small { display: block; font-weight: 400; font-size: 12px; opacity: .7; margin-top: 3px; }
+  .opt.on { border-color: #ffd166; background: rgba(255,209,102,.18); }
+  .players { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .pcard { border-radius: 12px; padding: 12px; background: rgba(0,0,0,.25); border-inline-start: 6px solid; }
+  .pcard input { width: 100%; padding: 8px; border-radius: 8px; border: none; font-size: 16px; font-family: inherit; margin-bottom: 8px; }
+  .keys { font-size: 13px; opacity: .85; line-height: 1.8; direction: rtl; }
+  kbd { display: inline-block; min-width: 24px; padding: 1px 6px; border-radius: 5px; background: #fff; color: #111; font-weight: 700; font-family: monospace; text-align: center; direction: ltr; box-shadow: 0 2px 0 #999; }
+  .go { display: block; width: 100%; margin-top: 22px; padding: 18px; font-size: 24px; font-weight: 800; border: none; border-radius: 14px; background: linear-gradient(90deg, #ef476f, #ffd166); color: #111; cursor: pointer; font-family: inherit; }
+  .go.secondary { background: rgba(255,255,255,.12); color: #fff; font-size: 18px; padding: 14px; margin-top: 10px; }
+  .help { font-size: 14px; opacity: .8; line-height: 1.9; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 18px; }
+  td, th { padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.1); text-align: right; }
+  th { color: #ffd166; font-size: 14px; }
+  .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: middle; margin-inline-end: 6px; }
+  .rec { text-align: center; color: #06d6a0; font-weight: 700; margin-top: 10px; }
+  #touch { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 4px; padding: 4px; pointer-events: none; }
+  .tp { flex: 1; display: flex; gap: 4px; pointer-events: auto; border-radius: 10px; padding: 4px; }
+  .tp button { flex: 1; height: 70px; border-radius: 10px; border: 2px solid rgba(255,255,255,.5); background: rgba(0,0,0,.35); color: #fff; font-size: 20px; font-weight: 800; font-family: inherit; touch-action: none; }
+  .tp button.j { flex: 1.3; background: rgba(255,255,255,.25); }
+  #pauseBtn { position: fixed; top: 8px; left: 8px; z-index: 5; padding: 6px 12px; border-radius: 8px; border: none; background: rgba(0,0,0,.5); color: #fff; font-family: inherit; font-size: 14px; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="pauseBtn" class="hidden">إنهاء (Esc) ✕</button>
+<div id="touch" class="hidden"></div>
+
+<!-- القائمة -->
+<div id="menu" class="screen">
+  <div class="panel">
+    <div class="rings"><span style="border-color:#0085c7"></span><span style="border-color:#f4c300"></span><span style="border-color:#222;background:transparent;border-color:#ddd"></span><span style="border-color:#009f3d"></span><span style="border-color:#df0024"></span></div>
+    <h1>🏃 أولمبياد الحواجز</h1>
+    <p style="text-align:center;opacity:.8">سباق جري وقفز حواجز جماعي على نفس الجهاز</p>
+
+    <h2>المسافة</h2>
+    <div class="row" id="distOpts"></div>
+
+    <h2>عدد اللاعبين</h2>
+    <div class="row" id="humOpts"></div>
+
+    <h2>عداؤون الكمبيوتر</h2>
+    <div class="row" id="botOpts"></div>
+    <div class="row" id="diffOpts" style="margin-top:10px"></div>
+
+    <h2>اللاعبون والأزرار</h2>
+    <div class="players" id="playerCards"></div>
+
+    <div class="help">
+      🔁 اضغط زرَّي الجري <b>بالتناوب</b> (يسار ثم يمين) بأسرع ما يمكن لتزيد سرعتك.<br>
+      ⬆️ اضغط زر القفز قبل الحاجز بقليل لتقفز فوقه — إذا اصطدمت ستتعثر وتفقد سرعتك.<br>
+      ⚠️ لا تجرِ قبل إشارة «انطلق!» وإلا تُحسب عليك بداية خاطئة وتتأخر ثانية كاملة.
+    </div>
+    <button class="go" id="startBtn">ابدأ السباق 🏁</button>
+  </div>
+</div>
+
+<!-- النتائج -->
+<div id="results" class="screen hidden">
+  <div class="panel">
+    <h1>🏆 النتائج</h1>
+    <p id="resTitle" style="text-align:center;opacity:.8"></p>
+    <table><thead><tr><th>المركز</th><th>العدّاء</th><th>الزمن</th><th>حواجز مُسقطة</th></tr></thead><tbody id="resBody"></tbody></table>
+    <div class="rec" id="resRecord"></div>
+    <button class="go" id="againBtn">سباق جديد بنفس الإعدادات 🔁</button>
+    <button class="go secondary" id="menuBtn">القائمة الرئيسية</button>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ---------- الإعدادات ----------
+const DISTANCES = {
+  100: { first: 13, gap: 8.5, count: 10 },
+  200: { first: 20, gap: 10.5, count: 16 },
+  300: { first: 25, gap: 13, count: 20 },
+};
+const COLORS = ['#ef476f', '#118ab2', '#06d6a0', '#ffd166', '#9b5de5', '#f15bb5', '#00bbf9', '#fb8500'];
+const CONTROLS = [
+  { left: ['KeyA'], right: ['KeyD'], jump: ['KeyW'], label: ['A', 'D', 'W'] },
+  { left: ['KeyJ'], right: ['KeyL'], jump: ['KeyI'], label: ['J', 'L', 'I'] },
+  { left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['ArrowUp'], label: ['←', '→', '↑'] },
+  { left: ['Numpad4', 'KeyV'], right: ['Numpad6', 'KeyN'], jump: ['Numpad8', 'KeyB'], label: ['V / 4', 'N / 6', 'B / 8'] },
+];
+const BOT_NAMES = ['البرق', 'الصقر', 'الفهد', 'النمر', 'الغزال', 'الريح'];
+const DIFF = { easy: { v: 8.2, miss: 0.18, name: 'سهل' }, mid: { v: 9.6, miss: 0.08, name: 'متوسط' }, hard: { v: 10.9, miss: 0.03, name: 'صعب' } };
+
+const MAX_V = 12.2;        // أقصى سرعة م/ث
+const DRAG = 0.85;         // مقاومة
+const PUSH = 0.95;         // دفعة كل ضغطة صحيحة
+const JUMP_T = 0.52;       // مدة القفزة
+const JUMP_H = 1.4;        // ارتفاع القفزة
+const HURDLE_H = 0.9;      // ارتفاع الحاجز
+
+const settings = JSON.parse(localStorage.getItem('olympic-settings') || 'null') || {
+  dist: 100, humans: 2, bots: 2, diff: 'mid', names: ['لاعب 1', 'لاعب 2', 'لاعب 3', 'لاعب 4'],
+};
+const saveSettings = () => localStorage.setItem('olympic-settings', JSON.stringify(settings));
+
+// ---------- واجهة القائمة ----------
+const $ = id => document.getElementById(id);
+function optRow(el, items, key, onChange) {
+  el.innerHTML = '';
+  items.forEach(([val, label, sub]) => {
+    const b = document.createElement('button');
+    b.className = 'opt' + (settings[key] === val ? ' on' : '');
+    b.innerHTML = label + (sub ? `<small>${sub}</small>` : '');
+    b.onclick = () => { settings[key] = val; saveSettings(); buildMenu(); onChange && onChange(); };
+    el.appendChild(b);
+  });
+}
+function buildMenu() {
+  optRow($('distOpts'), [[100, '100 متر', '10 حواجز'], [200, '200 متر', '16 حاجزاً'], [300, '300 متر', '20 حاجزاً']], 'dist');
+  optRow($('humOpts'), [[1, '1'], [2, '2'], [3, '3'], [4, '4']], 'humans');
+  optRow($('botOpts'), [[0, 'بدون'], [1, '1'], [2, '2'], [3, '3'], [4, '4']], 'bots');
+  optRow($('diffOpts'), Object.entries(DIFF).map(([k, d]) => [k, d.name]), 'diff');
+  $('diffOpts').style.opacity = settings.bots ? 1 : .35;
+  const pc = $('playerCards');
+  pc.innerHTML = '';
+  for (let i = 0; i < settings.humans; i++) {
+    const c = CONTROLS[i];
+    const d = document.createElement('div');
+    d.className = 'pcard';
+    d.style.borderColor = COLORS[i];
+    d.innerHTML = `<input maxlength="12" value="${escapeHtml(settings.names[i])}">
+      <div class="keys">جري: <kbd>${c.label[0]}</kbd> <kbd>${c.label[1]}</kbd> &nbsp; قفز: <kbd>${c.label[2]}</kbd></div>`;
+    d.querySelector('input').oninput = e => { settings.names[i] = e.target.value || `لاعب ${i + 1}`; saveSettings(); };
+    pc.appendChild(d);
+  }
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+
+// ---------- الصوت ----------
+let actx = null;
+function beep(freq, dur, type = 'square', vol = 0.15) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + dur);
+  } catch (e) { /* لا صوت */ }
+}
+function gunShot() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const len = actx.sampleRate * 0.35, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const s = actx.createBufferSource(), g = actx.createGain();
+    g.gain.value = 0.5; s.buffer = buf; s.connect(g).connect(actx.destination); s.start();
+  } catch (e) { /* لا صوت */ }
+}
+
+// ---------- حالة السباق ----------
+const cv = $('c'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+let race = null;
+
+function makeRunner(i, name, color, human, ctrl) {
+  const cfg = DISTANCES[settings.dist];
+  const hurdles = [];
+  for (let k = 0; k < cfg.count; k++) hurdles.push({ x: cfg.first + k * cfg.gap, down: false, fall: 0 });
+  return {
+    i, name, color, human, ctrl,
+    x: 0, v: 0, z: 0, jumpT: -1, lastSide: null, stumble: 0, phase: 0,
+    hurdles, knocked: 0, finished: false, time: null, falseStart: false, penalty: 0,
+    // للكمبيوتر
+    botV: 0, botTimer: 0, botMissNext: false,
+  };
+}
+
+function startRace() {
+  const runners = [];
+  for (let i = 0; i < settings.humans; i++) runners.push(makeRunner(i, settings.names[i] || `لاعب ${i + 1}`, COLORS[i], true, CONTROLS[i]));
+  const d = DIFF[settings.diff];
+  for (let b = 0; b < settings.bots; b++) {
+    const r = makeRunner(runners.length, '🤖 ' + BOT_NAMES[b], COLORS[runners.length], false, null);
+    r.botV = d.v * (0.95 + Math.random() * 0.1);
+    r.botMiss = d.miss;
+    runners.push(r);
+  }
+  race = { runners, t: 0, state: 'ready', stateT: 0, goDelay: 1.2 + Math.random() * 1.3, msg: 'على الخط...', dist: settings.dist, endT: 0 };
+  $('menu').classList.add('hidden');
+  $('results').classList.add('hidden');
+  $('pauseBtn').classList.remove('hidden');
+  buildTouch();
+  beep(440, 0.15);
+}
+
+function endRace() {
+  if (!race) return;
+  race.state = 'done';
+  $('pauseBtn').classList.add('hidden');
+  $('touch').classList.add('hidden');
+  const list = [...race.runners].sort((a, b) => {
+    if (a.finished && b.finished) return a.time - b.time;
+    if (a.finished) return -1; if (b.finished) return 1;
+    return b.x - a.x;
+  });
+  const medals = ['🥇', '🥈', '🥉'];
+  $('resTitle').textContent = `سباق ${race.dist} متر حواجز`;
+  $('resBody').innerHTML = list.map((r, k) => `<tr>
+    <td>${r.finished && k < 3 ? medals[k] : k + 1}</td>
+    <td><span class="dot" style="background:${r.color}"></span>${escapeHtml(r.name)}</td>
+    <td>${r.finished ? r.time.toFixed(2) + ' ث' : `لم يكمل (${Math.floor(r.x)} م)`}</td>
+    <td>${r.knocked}${r.falseStart ? ' · بداية خاطئة' : ''}</td></tr>`).join('');
+  const key = 'olympic-record-' + race.dist;
+  const rec = JSON.parse(localStorage.getItem(key) || 'null');
+  const bestHuman = list.find(r => r.human && r.finished);
+  let txt = rec ? `الرقم القياسي: ${rec.time.toFixed(2)} ث — ${escapeHtml(rec.name)}` : '';
+  if (bestHuman && (!rec || bestHuman.time < rec.time)) {
+    localStorage.setItem(key, JSON.stringify({ time: bestHuman.time, name: bestHuman.name }));
+    txt = `🎉 رقم قياسي جديد! ${bestHuman.time.toFixed(2)} ث — ${escapeHtml(bestHuman.name)}`;
+  }
+  $('resRecord').innerHTML = txt;
+  $('results').classList.remove('hidden');
+}
+
+// ---------- التحكم ----------
+function press(r, action) {
+  if (!race || !r) return;
+  if (race.state === 'ready' || race.state === 'set') {
+    if (action !== 'jump' && !r.falseStart) {
+      r.falseStart = true; r.penalty = 1.0;
+      beep(160, 0.4, 'sawtooth', 0.2);
+    }
+    return;
+  }
+  if (race.state !== 'go' || r.finished) return;
+  if (r.penalty > 0 || r.stumble > 0) return;
+  if (action === 'jump') {
+    if (r.jumpT < 0) { r.jumpT = 0; beep(620, 0.06, 'triangle', 0.08); }
+    return;
+  }
+  if (r.jumpT >= 0) return; // في الهواء
+  if (r.lastSide !== action) {
+    r.v = Math.min(MAX_V, r.v + PUSH * (r.lastSide === null ? 1.6 : 1));
+    r.lastSide = action;
+  } else {
+    r.v *= 0.97; // نفس الزر مرتين = تباطؤ بسيط
+  }
+}
+
+const keyMap = {};
+CONTROLS.forEach((c, i) => {
+  c.left.forEach(k => keyMap[k] = [i, 'left']);
+  c.right.forEach(k => keyMap[k] = [i, 'right']);
+  c.jump.forEach(k => keyMap[k] = [i, 'jump']);
+});
+addEventListener('keydown', e => {
+  if (!race || race.state === 'done') return;
+  if (e.code === 'Escape') { endRace(); return; }
+  const m = keyMap[e.code];
+  if (!m) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  const r = race.runners.find(r => r.human && r.i === m[0]);
+  press(r, m[1]);
+});
+
+function buildTouch() {
+  const t = $('touch');
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  t.innerHTML = '';
+  if (!isTouch) { t.classList.add('hidden'); return; }
+  t.classList.remove('hidden');
+  race.runners.filter(r => r.human).forEach(r => {
+    const p = document.createElement('div');
+    p.className = 'tp'; p.style.background = r.color + '55'; p.dir = 'ltr';
+    [['left', 'يسار'], ['jump', 'قفز'], ['right', 'يمين']].forEach(([a, lbl]) => {
+      const b = document.createElement('button');
+      b.textContent = lbl; if (a === 'jump') b.className = 'j';
+      b.addEventListener('pointerdown', e => { e.preventDefault(); press(r, a); });
+      p.appendChild(b);
+    });
+    t.appendChild(p);
+  });
+}
+
+// ---------- التحديث ----------
+function update(dt) {
+  if (!race || race.state === 'done') return;
+  race.stateT += dt;
+  if (race.state === 'ready' && race.stateT > 1.3) {
+    race.state = 'set'; race.stateT = 0; race.msg = 'استعد...'; beep(440, 0.15);
+  } else if (race.state === 'set' && race.stateT > race.goDelay) {
+    race.state = 'go'; race.stateT = 0; race.msg = 'انطلق!'; gunShot();
+  }
+  if (race.state !== 'go') return;
+  race.t += dt;
+
+  let allDone = true;
+  for (const r of race.runners) {
+    if (r.finished) { r.v *= Math.exp(-2 * dt); r.x += r.v * dt; r.phase += r.v * dt; continue; }
+    allDone = false;
+    if (r.penalty > 0) { r.penalty -= dt; continue; }
+    if (r.stumble > 0) r.stumble -= dt;
+
+    if (!r.human) botThink(r, dt);
+
+    // الفيزياء
+    if (r.jumpT >= 0) {
+      r.jumpT += dt;
+      const u = r.jumpT / JUMP_T;
+      r.z = 4 * JUMP_H * u * (1 - u);
+      if (r.jumpT >= JUMP_T) { r.jumpT = -1; r.z = 0; }
+      r.v *= Math.exp(-0.15 * dt);
+    } else {
+      r.v *= Math.exp(-DRAG * dt);
+    }
+    const prevX = r.x;
+    r.x += r.v * dt;
+    r.phase += r.v * dt;
+
+    // الاصطدام بالحواجز
+    for (const h of r.hurdles) {
+      if (!h.down && prevX < h.x && r.x >= h.x && r.z < HURDLE_H) {
+        h.down = true; r.knocked++;
+        r.v *= 0.35; r.stumble = 0.45; r.lastSide = null;
+        beep(120, 0.2, 'sawtooth', 0.2);
+      }
+    }
+    if (r.x >= race.dist) {
+      const over = (r.x - race.dist) / Math.max(r.v, 0.1);
+      r.finished = true; r.time = race.t - over;
+      beep(880, 0.2, 'triangle', 0.15);
+    }
+  }
+  for (const r of race.runners) for (const h of r.hurdles) if (h.down && h.fall < 1) h.fall = Math.min(1, h.fall + dt * 5);
+
+  const humansDone = race.runners.filter(r => r.human).every(r => r.finished);
+  if (humansDone || allDone) {
+    race.endT += dt;
+    if (allDone && race.endT > 1.5) endRace();
+    else if (!allDone && race.endT > 6) endRace(); // لا ننتظر الكمبيوتر طويلاً
+  }
+}
+
+function botThink(r, dt) {
+  if (r.stumble > 0) return;
+  // تسارع نحو السرعة المستهدفة مع تذبذب
+  const target = r.botV * (0.96 + 0.08 * Math.sin(race.t * 1.7 + r.i));
+  if (r.jumpT < 0) r.v += (target - r.v) * Math.min(1, dt * 1.4) + DRAG * r.v * dt;
+  // القفز
+  const next = r.hurdles.find(h => !h.down && h.x > r.x);
+  if (next && r.jumpT < 0) {
+    const ideal = r.v * JUMP_T * 0.5; // المسافة المثلى قبل الحاجز
+    if (r.botDecide === undefined || r.botDecide.h !== next) {
+      const miss = Math.random() < r.botMiss;
+      r.botDecide = { h: next, off: miss ? (Math.random() < .5 ? -0.75 : 0.75) : (Math.random() - 0.5) * 0.35 };
+    }
+    // الإزاحة نسبة من القفزة حتى تبقى دقيقة مهما تغيّرت السرعة
+    if (next.x - r.x <= Math.max(0.2, ideal * (1 + r.botDecide.off))) r.jumpT = 0;
+  }
+}
+
+// ---------- الرسم ----------
+const HUD = 64;
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  if (!race) { drawIdle(); return; }
+  const n = race.runners.length;
+  const touchH = $('touch').classList.contains('hidden') ? 0 : 82;
+  const laneH = (H - HUD - touchH) / n;
+  race.runners.forEach((r, k) => drawLane(r, HUD + k * laneH, laneH));
+  drawHud();
+  // رسالة البداية
+  if (race.state !== 'go' || race.stateT < 0.9) {
+    const msg = race.state === 'go' ? 'انطلق!' : race.msg;
+    ctx.save();
+    ctx.font = `900 ${Math.min(W / 7, 110)}px Tahoma, Arial`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.6)';
+    const alpha = race.state === 'go' ? 1 - race.stateT / 0.9 : 1;
+    ctx.globalAlpha = alpha;
+    ctx.strokeText(msg, W / 2, H / 2);
+    ctx.fillStyle = race.state === 'go' ? '#06d6a0' : '#ffd166';
+    ctx.fillText(msg, W / 2, H / 2);
+    ctx.restore();
+  }
+}
+
+function drawIdle() {
+  ctx.fillStyle = '#0d1b2a'; ctx.fillRect(0, 0, W, H);
+}
+
+function drawLane(r, y0, h) {
+  const ppm = (h * 0.55) / 1.8;               // بكسل لكل متر
+  const rx = W * 0.28;                         // موقع العداء على الشاشة
+  const camX = r.x;
+  const sx = m => rx + (m - camX) * ppm;
+  const ground = y0 + h * 0.86;
+
+  // المدرجات / الخلفية
+  const crowdH = h * 0.32;
+  ctx.fillStyle = '#23344a'; ctx.fillRect(0, y0, W, crowdH);
+  // جمهور بسيط يتحرك مع الكاميرا ببطء
+  const par = camX * ppm * 0.3;
+  for (let i = -1; i < W / 14 + 2; i++) {
+    const wx = i * 14 - (par % 14);
+    const seed = Math.floor((i * 14 + par) / 14);
+    const c = ['#e76f51', '#f4a261', '#2a9d8f', '#e9c46a', '#8ecae6', '#ffffff'][((seed % 6) + 6) % 6];
+    ctx.fillStyle = c;
+    const bob = race.state === 'go' ? Math.abs(Math.sin(race.t * 6 + seed)) * 2 : 0;
+    ctx.beginPath(); ctx.arc(wx, y0 + crowdH * 0.55 - bob, Math.max(2, crowdH * 0.13), 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#1a6b3a'; ctx.fillRect(0, y0 + crowdH, W, h * 0.08);
+
+  // المضمار
+  const trackTop = y0 + crowdH + h * 0.08;
+  ctx.fillStyle = '#c0392b'; ctx.fillRect(0, trackTop, W, y0 + h - trackTop);
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.fillRect(0, trackTop, W, 2); ctx.fillRect(0, y0 + h - 2, W, 2);
+
+  // علامات المسافة
+  ctx.font = `bold ${Math.max(10, h * 0.11)}px Tahoma`;
+  ctx.textAlign = 'center';
+  const firstM = Math.floor((camX - rx / ppm) / 10) * 10;
+  for (let m = Math.max(0, firstM); m < camX + (W - rx) / ppm + 10; m += 10) {
+    const x = sx(m);
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x - 1, trackTop + 2, 2, y0 + h - trackTop - 4);
+    if (m > 0 && m < race.dist) { ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText(m + 'م', x, trackTop + h * 0.12); }
+  }
+  // خط البداية
+  ctx.fillStyle = '#fff'; ctx.fillRect(sx(0) - 3, trackTop, 6, y0 + h - trackTop);
+  // خط النهاية (مربعات)
+  const fx = sx(race.dist), cell = Math.max(4, (y0 + h - trackTop) / 6);
+  for (let j = 0; j * cell < y0 + h - trackTop; j++) for (let q = 0; q < 2; q++) {
+    ctx.fillStyle = (j + q) % 2 ? '#111' : '#fff';
+    ctx.fillRect(fx + q * cell - cell, trackTop + j * cell, cell, Math.min(cell, y0 + h - trackTop - j * cell));
+  }
+
+  // الحواجز
+  for (const hd of r.hurdles) {
+    const x = sx(hd.x);
+    if (x < -50 || x > W + 50) continue;
+    drawHurdle(x, ground, ppm, hd);
+  }
+
+  // العداء
+  drawRunner(r, rx, ground, ppm);
+
+  // الاسم والمعلومات
+  ctx.textAlign = 'right';
+  ctx.font = `bold ${Math.max(12, Math.min(20, h * 0.14))}px Tahoma`;
+  const info = `${r.name}  ${(r.v * 3.6).toFixed(0)} كم/س`;
+  ctx.fillStyle = 'rgba(0,0,0,.55)';
+  const tw = ctx.measureText(info).width;
+  ctx.fillRect(W - tw - 26, y0 + 4, tw + 20, h * 0.18 + 6);
+  ctx.fillStyle = r.color; ctx.fillRect(W - 8, y0 + 4, 4, h * 0.18 + 6);
+  ctx.fillStyle = '#fff'; ctx.fillText(info, W - 16, y0 + 4 + h * 0.15);
+
+  let tag = '';
+  if (r.finished) tag = `🏁 ${r.time.toFixed(2)} ث`;
+  else if (r.penalty > 0) tag = '⚠️ بداية خاطئة!';
+  else if (r.stumble > 0) tag = '💥 تعثّر!';
+  if (tag) {
+    ctx.textAlign = 'center';
+    ctx.font = `900 ${Math.max(14, h * 0.2)}px Tahoma`;
+    ctx.fillStyle = r.finished ? '#06d6a0' : '#ffd166';
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 4;
+    ctx.strokeText(tag, rx, y0 + crowdH * 0.7); ctx.fillText(tag, rx, y0 + crowdH * 0.7);
+  }
+  // فاصل الحارات
+  ctx.fillStyle = '#000'; ctx.fillRect(0, y0 + h - 1, W, 2);
+}
+
+function drawHurdle(x, ground, ppm, hd) {
+  const hh = HURDLE_H * ppm, w = 0.5 * ppm;
+  ctx.save();
+  ctx.translate(x, ground);
+  if (hd.down) ctx.rotate(hd.fall * 1.35);
+  ctx.strokeStyle = '#ddd'; ctx.lineWidth = Math.max(2, ppm * 0.05);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -hh); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-w * 0.6, 0); ctx.lineTo(w * 0.2, 0); ctx.stroke();
+  // العارضة
+  const bh = Math.max(4, ppm * 0.14);
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = i % 2 ? '#111' : '#fff';
+    ctx.fillRect(-w * 0.15, -hh - bh / 2 + (i * bh) / 4, w * 0.3, bh / 4);
+  }
+  ctx.fillStyle = '#fff'; ctx.fillRect(-w * 0.15, -hh - bh / 2, w * 0.3, bh);
+  ctx.fillStyle = '#111'; ctx.fillRect(-w * 0.15, -hh - bh / 2 + bh * 0.33, w * 0.3, bh * 0.33);
+  ctx.restore();
+}
+
+function drawRunner(r, x, ground, ppm) {
+  const s = ppm; // متر
+  const lift = r.z * s;
+  const hip = { x, y: ground - 0.95 * s - lift };
+  const ph = r.phase * 1.9;
+  const running = r.v > 0.3 && r.jumpT < 0;
+  const amp = running ? Math.min(1, r.v / 6) : 0;
+  ctx.save();
+  if (r.stumble > 0) { ctx.translate(x, ground); ctx.rotate(0.35 * Math.sin(r.stumble * 20)); ctx.translate(-x, -ground); }
+  // الظل
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.beginPath(); ctx.ellipse(x, ground + 2, 0.35 * s * (1 - r.z / 3), 0.07 * s, 0, 0, 7); ctx.fill();
+
+  const lw = Math.max(3, 0.12 * s);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const leg = (a, back) => {
+    // a: زاوية الفخذ
+    let thigh = a, shin;
+    if (r.jumpT >= 0) { thigh = back ? -0.9 : 1.4; shin = back ? -0.8 : 0.1; }
+    else shin = thigh - (Math.sin(ph + (back ? Math.PI : 0) + 0.8) * 0.9 + 0.9) * amp - 0.1;
+    const kx = hip.x + Math.sin(thigh) * 0.48 * s, ky = hip.y + Math.cos(thigh) * 0.48 * s;
+    const fx = kx + Math.sin(shin) * 0.48 * s, fy = ky + Math.cos(shin) * 0.48 * s;
+    ctx.strokeStyle = back ? shade(r.color) : '#3b2a20';
+    ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 1.1;
+    ctx.beginPath(); ctx.moveTo(fx - 0.04 * s, fy); ctx.lineTo(fx + 0.12 * s, fy); ctx.stroke();
+  };
+  const a1 = Math.sin(ph) * 0.9 * amp, a2 = Math.sin(ph + Math.PI) * 0.9 * amp;
+  leg(a2, true);
+  // الجذع
+  const lean = 0.15 + Math.min(0.25, r.v / 40) + (r.jumpT >= 0 ? 0.25 : 0);
+  const sh = { x: hip.x + Math.sin(lean) * 0.6 * s, y: hip.y - Math.cos(lean) * 0.6 * s };
+  const arm = (a, back) => {
+    const ex = sh.x + Math.sin(a) * 0.3 * s, ey = sh.y + Math.cos(a) * 0.3 * s;
+    const hx = ex + Math.sin(a - 1.3) * 0.28 * s, hy = ey + Math.cos(a - 1.3) * 0.28 * s;
+    ctx.strokeStyle = back ? '#2a1d15' : '#3b2a20'; ctx.lineWidth = lw * 0.85;
+    ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke();
+  };
+  const armA = r.jumpT >= 0 ? 1.8 : Math.sin(ph) * 1.1 * amp;
+  arm(-armA, true);
+  ctx.strokeStyle = r.color; ctx.lineWidth = lw * 1.9;
+  ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(sh.x, sh.y); ctx.stroke();
+  leg(a1, false);
+  arm(armA, false);
+  // الرأس
+  ctx.fillStyle = '#3b2a20';
+  ctx.beginPath(); ctx.arc(sh.x + Math.sin(lean) * 0.2 * s, sh.y - 0.2 * s, 0.14 * s, 0, 7); ctx.fill();
+  ctx.fillStyle = r.color;
+  ctx.fillRect(sh.x + Math.sin(lean) * 0.2 * s - 0.14 * s, sh.y - 0.3 * s, 0.28 * s, 0.05 * s);
+  // رقم الحارة
+  ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.max(8, 0.2 * s)}px Tahoma`; ctx.textAlign = 'center';
+  ctx.fillText(r.i + 1, (hip.x + sh.x) / 2, (hip.y + sh.y) / 2 + 0.07 * s);
+  ctx.restore();
+}
+
+function shade(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = c => Math.floor(c * 0.6);
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+
+function drawHud() {
+  ctx.fillStyle = '#0b1622'; ctx.fillRect(0, 0, W, HUD);
+  // المؤقت
+  ctx.fillStyle = '#ffd166'; ctx.font = 'bold 26px monospace'; ctx.textAlign = 'center';
+  ctx.fillText(race.t.toFixed(2), W - 70, 42);
+  ctx.font = '12px Tahoma'; ctx.fillStyle = '#aaa';
+  ctx.fillText(`${race.dist} م حواجز`, W - 70, 58);
+  // شريط التقدم (من اليسار لليمين كما في المضمار)
+  const bx = 140, bw = W - 300, by = 32;
+  ctx.fillStyle = '#c0392b'; ctx.fillRect(bx, by - 6, bw, 12);
+  const cfg = DISTANCES[race.dist];
+  ctx.fillStyle = 'rgba(255,255,255,.6)';
+  for (let k = 0; k < cfg.count; k++) ctx.fillRect(bx + ((cfg.first + k * cfg.gap) / race.dist) * bw - 1, by - 6, 2, 12);
+  ctx.fillStyle = '#fff'; ctx.fillRect(bx + bw - 3, by - 10, 6, 20);
+  race.runners.forEach((r, k) => {
+    const px = bx + Math.min(1, r.x / race.dist) * bw;
+    ctx.fillStyle = r.color;
+    ctx.beginPath(); ctx.arc(px, by + (k % 2 ? 8 : -8), 7, 0, 7); ctx.fill();
+    ctx.fillStyle = '#000'; ctx.font = 'bold 9px Tahoma';
+    ctx.fillText(r.i + 1, px, by + (k % 2 ? 11 : -5));
+  });
+}
+
+// ---------- الحلقة ----------
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ---------- الأزرار ----------
+$('startBtn').onclick = startRace;
+$('againBtn').onclick = startRace;
+$('menuBtn').onclick = () => { race = null; $('results').classList.add('hidden'); $('menu').classList.remove('hidden'); buildMenu(); };
+$('pauseBtn').onclick = () => endRace();
+buildMenu();
+})();
+</script>
+</body>
+</html>
