@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>أولمبياد الحواجز</title>
+<meta name="claude:search" content="Local multiplayer Olympic-style hurdles race game in Arabic. Up to four players on one keyboard or touch screen mash alternating keys to sprint and press jump to clear hurdles over 100, 200 or 300 metres, against optional computer runners. Split-lane track view with a stadium crowd, countdown and starter gun, false starts, medals and saved records. Similar to classic track and field button-mashing arcade games.">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: #0d1b2a; color: #fff; font-family: "Segoe UI", Tahoma, Arial, sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
@@ -88,6 +89,7 @@
 <script>
 (() => {
 'use strict';
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 
 // ---------- الإعدادات ----------
 const DISTANCES = {
@@ -112,10 +114,10 @@ const JUMP_T = 0.52;       // مدة القفزة
 const JUMP_H = 1.4;        // ارتفاع القفزة
 const HURDLE_H = 0.9;      // ارتفاع الحاجز
 
-const settings = JSON.parse(localStorage.getItem('olympic-settings') || 'null') || {
+const settings = JSON.parse(store.get('olympic-settings') || 'null') || {
   dist: 100, humans: 2, bots: 2, diff: 'mid', names: ['لاعب 1', 'لاعب 2', 'لاعب 3', 'لاعب 4'],
 };
-const saveSettings = () => localStorage.setItem('olympic-settings', JSON.stringify(settings));
+const saveSettings = () => store.set('olympic-settings', JSON.stringify(settings));
 
 // ---------- واجهة القائمة ----------
 const $ = id => document.getElementById(id);
@@ -235,11 +237,11 @@ function endRace() {
     <td>${r.finished ? r.time.toFixed(2) + ' ث' : `لم يكمل (${Math.floor(r.x)} م)`}</td>
     <td>${r.knocked}${r.falseStart ? ' · بداية خاطئة' : ''}</td></tr>`).join('');
   const key = 'olympic-record-' + race.dist;
-  const rec = JSON.parse(localStorage.getItem(key) || 'null');
+  const rec = JSON.parse(store.get(key) || 'null');
   const bestHuman = list.find(r => r.human && r.finished);
   let txt = rec ? `الرقم القياسي: ${rec.time.toFixed(2)} ث — ${escapeHtml(rec.name)}` : '';
   if (bestHuman && (!rec || bestHuman.time < rec.time)) {
-    localStorage.setItem(key, JSON.stringify({ time: bestHuman.time, name: bestHuman.name }));
+    store.set(key, JSON.stringify({ time: bestHuman.time, name: bestHuman.name }));
     txt = `🎉 رقم قياسي جديد! ${bestHuman.time.toFixed(2)} ث — ${escapeHtml(bestHuman.name)}`;
   }
   $('resRecord').innerHTML = txt;
